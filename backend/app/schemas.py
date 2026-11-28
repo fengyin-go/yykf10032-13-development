@@ -29,3 +29,27 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class ScheduleItem(BaseModel):
+    """批量排班中的单台设备申请：设备编号 + 排班时段（开始时间-结束时间）。"""
+    equipment: str
+    slot: str
+
+
+class BatchSchedulePayload(BaseModel):
+    """调度员在巡检计划工作台发起的批量排班请求。"""
+    plan_id: int
+    task_date: str
+    items: list[ScheduleItem]
+
+
+class ReceiptCheckInPayload(BaseModel):
+    """班组依据排程回执发起的签到请求。"""
+    receipt_no: str
+    team: str | None = None
+
+
+class CheckInResult(ActionResult):
+    """签到结果：失败时附带冲突时段、占用班次和同批剩余可巡设备，供详情页展示。"""
+    detail: dict[str, Any] | None = None

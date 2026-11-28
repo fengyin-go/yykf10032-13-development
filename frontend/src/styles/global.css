@@ -79,3 +79,30 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .flow-item:last-child { border-bottom: none; }
 .flow-direction { font-weight: 600; min-width: 180px; color: var(--brand); }
 .flow-desc { color: var(--muted); }
+/* 批量排班与排程回执 */
+.schedule-panel { margin: 12px 0; padding: 14px 16px; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.panel-head h3 { margin: 0 0 4px; font-size: 15px; }
+.schedule-result { margin-top: 12px; }
+.result-message { margin: 0 0 8px; font-weight: 600; }
+.conflict-table { margin-top: 10px; }
+.slot-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 6px; }
+.toolbar-label { font-size: 12px; color: var(--muted); }
+.slot-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.slot-row select, .slot-row input { flex: 1; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.receipt-form { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.receipt-form input { flex: 1; min-width: 220px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.tag-ok { background: #dcfae6; color: #15803d; }
+.tag-conflict { background: #fee4e2; color: #b42318; }
+/* 任务详情抽屉 */
+.detail-modal { width: min(720px, 100%); }
+.detail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.detail-head h3 { margin: 0; font-size: 16px; }
+.detail-grid { display: grid; grid-template-columns: 110px 1fr 110px 1fr; gap: 6px 10px; margin: 0 0 12px; }
+.detail-grid dt { font-size: 12px; color: var(--muted); }
+.detail-grid dd { margin: 0; font-size: 13px; }
+.conflict-box { border-top: 1px solid var(--border); padding-top: 12px; }
+.conflict-box h4 { margin: 8px 0 6px; font-size: 14px; }
+.conflict-tip { color: #b42318; font-size: 13px; }
+.remaining-list { margin: 0; padding-left: 18px; font-size: 13px; }

@@ -8,9 +8,14 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
+from app.schemas import (
+    ActionPayload, ActionResult, BatchSchedulePayload, CheckInResult, EntryPayload,
+    PageResult, ReceiptCheckInPayload,
+)
 from app.services import service_for
 from app.services.data_flow import DATA_FLOWS
+from app.services.patrol_plan import PatrolPlanService
+from app.services.patrol_task import PatrolTaskService
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
@@ -20,6 +25,53 @@ def require_service(module: str):
     if service is None:
         raise HTTPException(status_code=404, detail=f"未知业务模块：{module}")
     return service
+
+
+# ======== 巡检计划批量排班与排程回执 ========
+# 具体路径必须声明在 /{module}/{entry_id} 动态路由之前，否则会被通配匹配。
+
+@router.post("/patrol_plan/schedule/batch")
+def batch_schedule(payload: BatchSchedulePayload) -> dict[str, Any]:
+    """调度员多选设备和排班时段，从已确认计划批量生成日任务并领取排程回执。"""
+    service = service_for("patrol_plan")
+    assert isinstance(service, PatrolPlanService)
+    items = [item.model_dump() for item in payload.items]
+    return service.generate_daily_tasks(payload.plan_id, payload.task_date.strip(), items)
+
+
+@router.post("/patrol_task/check-in")
+def check_in_by_receipt(payload: ReceiptCheckInPayload) -> CheckInResult:
+    """班组凭排程回执签到：服务端核验回执对应的设备和班次，冲突/重复签到一律拒绝。"""
+    service = service_for("patrol_task")
+    assert isinstance(service, PatrolTaskService)
+    entry, message, detail, success = service.check_in_by_receipt(
+        payload.receipt_no, payload.team)
+    return CheckInResult(
+        ok=success, message=message, entry=entry,
+        detail=detail or None,
+    )
+
+
+@router.get("/patrol_task/receipts/{receipt_no}")
+def get_receipt_detail(receipt_no: str) -> dict[str, Any]:
+    """按排程回执打开巡检任务详情：含资格、冲突时段与同批剩余可巡设备。"""
+    service = service_for("patrol_task")
+    assert isinstance(service, PatrolTaskService)
+    detail = service.receipt_detail(receipt_no)
+    if detail is None:
+        raise HTTPException(status_code=404, detail=f"排程回执 {receipt_no} 查无对应巡检任务")
+    return detail
+
+
+@router.get("/patrol_task/{task_id}/detail")
+def get_task_detail(task_id: int) -> dict[str, Any]:
+    """打开巡检任务详情页：冲突任务也能查到冲突时段和这批还剩哪些设备可以巡。"""
+    service = service_for("patrol_task")
+    assert isinstance(service, PatrolTaskService)
+    detail = service.task_detail(task_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail=f"任务单 {task_id} 不存在或已归档")
+    return detail
 
 
 @router.get("/{module}", response_model=PageResult[dict])

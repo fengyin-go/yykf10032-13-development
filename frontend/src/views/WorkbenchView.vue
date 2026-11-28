@@ -28,6 +28,29 @@
       </span>
     </p>
 
+    <!-- 巡检计划工作台：批量排班入口 -->
+    <BatchSchedulePanel v-if="meta.key === 'patrol_plan'" @scheduled="reload" />
+
+    <!-- 巡检任务工作台：凭排程回执签到 -->
+    <section v-if="meta.key === 'patrol_task'" class="schedule-panel" data-testid="receipt-checkin-panel">
+      <header class="panel-head">
+        <div>
+          <h3>排程回执签到</h3>
+          <p class="page-desc">班组凭排班拿到的排程回执签到，系统核验回执所属的设备和班次；冲突或重复签到会被拒绝。</p>
+        </div>
+      </header>
+      <form class="receipt-form" @submit.prevent="submitReceiptCheckIn">
+        <input
+          v-model="receiptNo"
+          data-testid="receipt-input"
+          placeholder="请输入排程回执号，如 SCH-20261128-0009"
+          required
+        />
+        <input v-model="receiptTeam" data-testid="receipt-team" placeholder="班组名称（选填，用于核验归属）" />
+        <button class="btn primary" data-testid="receipt-submit" type="submit">凭回执签到</button>
+      </form>
+    </section>
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -60,6 +83,15 @@
             >
               {{ action }}
             </button>
+            <button
+              v-if="meta.key === 'patrol_task'"
+              class="link"
+              type="button"
+              :data-testid="`detail-${row.id}`"
+              @click="openTaskDetail(Number(row.id))"
+            >
+              查看详情
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -85,6 +117,9 @@
         </div>
       </form>
     </div>
+
+    <!-- 巡检任务详情：冲突时段与同批剩余可巡设备 -->
+    <TaskDetailDrawer :detail="taskDetail" @close="taskDetail = null" />
 
     <!-- 跨模块数据流联动展示 -->
     <details v-if="dataFlows.length" class="data-flow-panel">
@@ -113,14 +148,18 @@
 import { computed, onMounted, ref } from 'vue'
 
 import {
+  checkInByReceipt,
   createEntry,
   downloadEntries,
   listEntries,
+  loadTaskDetail,
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import BatchSchedulePanel from '@/components/BatchSchedulePanel.vue'
+import TaskDetailDrawer from '@/components/TaskDetailDrawer.vue'
 import { MODULES } from '@/data/modules'
-import type { EntryRow } from '@/data/types'
+import type { EntryRow, ScheduleDetail } from '@/data/types'
 
 // 跨模块数据流定义
 const DATA_FLOW_DEFS: Record<string, { key: string, name: string, desc: string, source: string, target: string }> = {
@@ -148,6 +187,9 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const receiptNo = ref('')
+const receiptTeam = ref('')
+const taskDetail = ref<ScheduleDetail | null>(null)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -215,6 +257,34 @@ async function runAction(action: string, row: EntryRow) {
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+  }
+}
+
+async function submitReceiptCheckIn() {
+  errorMessage.value = ''
+  try {
+    const result = await checkInByReceipt(receiptNo.value.trim(), receiptTeam.value.trim())
+    if (!result.ok) {
+      // 落选/冲突签到：后端带回冲突详情时直接打开详情页，展示冲突时段与剩余可巡设备。
+      if (result.detail) {
+        taskDetail.value = result.detail
+      }
+      throw new Error(result.message)
+    }
+    receiptNo.value = ''
+    receiptTeam.value = ''
+    await reload()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '签到失败'
+  }
+}
+
+async function openTaskDetail(taskId: number) {
+  errorMessage.value = ''
+  try {
+    taskDetail.value = await loadTaskDetail(taskId)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '详情读取失败'
   }
 }
 

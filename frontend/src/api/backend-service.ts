@@ -1,6 +1,14 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type {
+  ActionResult,
+  BatchScheduleResult,
+  EntryRow,
+  OverviewResult,
+  PageResult,
+  ScheduleDetail,
+  ScheduleItemInput,
+} from '@/data/types'
 
 export { moduleMeta }
 
@@ -57,5 +65,50 @@ export async function downloadEntries(
 export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
+  return await response.json()
+}
+
+// ======== 巡检计划批量排班与排程回执 ========
+
+export async function batchSchedule(
+  planId: number,
+  taskDate: string,
+  items: ScheduleItemInput[],
+): Promise<BatchScheduleResult> {
+  const response = await request('/api/patrol_plan/schedule/batch', {
+    method: 'POST',
+    body: JSON.stringify({ plan_id: planId, task_date: taskDate, items }),
+  })
+  if (!response.ok) throw new Error('批量排班请求失败')
+  return await response.json()
+}
+
+export async function checkInByReceipt(
+  receiptNo: string,
+  team?: string,
+): Promise<ActionResult> {
+  const response = await request('/api/patrol_task/check-in', {
+    method: 'POST',
+    body: JSON.stringify({ receipt_no: receiptNo, team: team || null }),
+  })
+  if (!response.ok) throw new Error('签到请求失败')
+  return await response.json()
+}
+
+export async function loadTaskDetail(taskId: number): Promise<ScheduleDetail> {
+  const response = await request(`/api/patrol_task/${taskId}/detail`)
+  if (!response.ok) throw new Error('巡检任务详情读取失败')
+  return await response.json()
+}
+
+export async function loadReceiptDetail(receiptNo: string): Promise<ScheduleDetail> {
+  const response = await request(`/api/patrol_task/receipts/${encodeURIComponent(receiptNo)}`)
+  if (!response.ok) throw new Error('排程回执详情读取失败')
+  return await response.json()
+}
+
+export async function listEquipment(): Promise<PageResult> {
+  const response = await request('/api/equipment?size=200')
+  if (!response.ok) throw new Error('设备台账读取失败')
   return await response.json()
 }
